@@ -1,17 +1,17 @@
 import numpy as np
 
-from domain.models.ptr_data import PtrData
-from domain.models.ptr_parameters import PtrStartingParameters
-from domain.models.ptr_result import PtrResult
-from domain.methods.mulitilayer.corrections import correct_ptr_data
-from domain.methods.mulitilayer.fitting import fit_ptr_3d
+from domain.models.service.ptr_data import PtrData
+from domain.models.service.ptr_parameters import PtrConfiguration
+from domain.models.service.ptr_result import PtrResult
+from domain.methods.corrections import correct_ptr_data
+from domain.methods.fitting import fit_ptr_3d
 
 
 class PtrProcessor:
     def __init__(self):
         # Data
         self._data: PtrData = None
-        self._config: PtrStartingParameters = None
+        self._config: PtrConfiguration = None
         self._phase_units: str = "rad"
 
         # Methods
@@ -27,7 +27,7 @@ class PtrProcessor:
         self._data = data
         return self
 
-    def set_config(self, config: PtrStartingParameters) -> 'PtrProcessor':
+    def set_config(self, config: PtrConfiguration) -> 'PtrProcessor':
         self._config = config
         return self
 

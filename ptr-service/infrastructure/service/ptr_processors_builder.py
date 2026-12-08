@@ -2,8 +2,8 @@ from pathlib import Path
 
 import numpy as np
 
-from domain.models.ptr_data import PtrData
-from domain.models.ptr_parameters import PtrStartingParameters
+from domain.models.service.ptr_data import PtrData
+from domain.models.service.ptr_parameters import PtrConfiguration
 from infrastructure.service.ptr_processor import PtrProcessor
 
 
@@ -76,7 +76,7 @@ class PtrProcessorBuilder:
         self._processor._starting_points_count = count
         return self
 
-    def load_config(self, config: PtrStartingParameters) -> 'PtrProcessorBuilder':
+    def load_config(self, config: PtrConfiguration) -> 'PtrProcessorBuilder':
         self._processor.set_config(config)
         return self
 

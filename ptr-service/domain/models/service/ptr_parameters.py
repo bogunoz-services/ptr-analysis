@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 @dataclass
-class PtrStartingParameters:
+class PtrConfiguration:
     l1: float = 50e-9
     k1: float = 150.0
     alfa1: float = 2.1e-5
