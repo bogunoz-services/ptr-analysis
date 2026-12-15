@@ -10,20 +10,20 @@ from domain.models.service.ptr_result import PtrResult
 
 
 class PtrAnalysis(Protocol):
-    def ptr_residual(
-        self,
-        starting_points: ResidualPoints,
-        frequency: np.ndarray,   # w kHz
-        experiment_phases: np.ndarray,  # Deg
-        experiment_amplitude: np.ndarray,
-        ptr_configuration: PtrConfiguration
-    ) -> ResidualResult: ...
-
-    def simulate_single_frequency(
-        self,
-        parameters: SimulationParameters,
-        ptr_configuration: PtrConfiguration
-    ) -> complex: ...
+    # def ptr_residual(
+    #     self,
+    #     starting_points: ResidualPoints,
+    #     frequency: np.ndarray,   # w kHz
+    #     experiment_phases: np.ndarray,  # Deg
+    #     experiment_amplitude: np.ndarray,
+    #     ptr_configuration: PtrConfiguration
+    # ) -> ResidualResult: ...
+    #
+    # def simulate_single_frequency(
+    #     self,
+    #     parameters: SimulationParameters,
+    #     ptr_configuration: PtrConfiguration
+    # ) -> complex: ...
 
     def ptr_analysis(
         self,
