@@ -1,86 +1,55 @@
 from pathlib import Path
 
-import numpy as np
-
+from domain.methods.ptr_data_reader import read_ptr_dat, normalize_by_reference
 from domain.models.service.ptr_data import PtrData
 from domain.models.service.ptr_parameters import PtrConfiguration
+from domain.ports.start_points import StartPointsFinder
+from infrastructure.ptr.bayesian_start_point_finder import BayesianStartPointFinder
+from infrastructure.ptr.multilayer_ptr_analysis import MultilayerPtrAnalysis
 from infrastructure.service.ptr_processor import PtrProcessor
 
 
 class PtrProcessorBuilder:
     def __init__(self):
         self._processor = PtrProcessor()
+        self._start_finder: StartPointsFinder = BayesianStartPointFinder()
+        self._normalized_by_reference = False
+        self._ptr_config = PtrConfiguration()
 
     def build(self) -> PtrProcessor:
+        # Analiza składana na końcu, bo potrzebuje startu finder'a ustawionego wcześniej
+        self._processor.set_ptr_analysis(MultilayerPtrAnalysis(
+            self._start_finder, normalized_by_reference=self._normalized_by_reference, ptr_configuration=self._ptr_config))
         return self._processor
 
-    def load_dat_file(self, file_path: str, sample_name: str = "test") -> 'PtrProcessorBuilder':
-        file_path = Path(file_path)
+    # file_path: plik próbki. reference_path: plik próbki referencyjnej (jeśli podany,
+    # dane są dzielone przez referencję, a model dostaje czynnik sqrt(f))
+    def load_data_from_file(self, file_path: str, reference_path: str | None = None, already_normalized: bool = False) -> 'PtrProcessorBuilder':
+        frequency, amplitude, phase_deg = read_ptr_dat(Path(file_path))
 
-        # wczytaj tekst i zamień przecinki dziesiętne na kropki
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read().replace(',', '.')
-
-        from io import StringIO
-
-        data = np.loadtxt(
-            StringIO(content),
-            skiprows=0,
-            comments='#',
-            usecols=(0, 1, 2)
-        )
-
-        frequency = data[:, 0]
-        amplitude = data[:, 1]
-        phase_deg = data[:, 2]
-
-        data = PtrData(
-            frequency=frequency,
-            amplitude=amplitude,
-            phase_deg=phase_deg,
-        )
-
-        self._processor.load_data(data)
-        return self
-
-    def load_dat_data(
-            self,
-            file_source,
-    ) -> 'PtrProcessorBuilder':
-
-        try:
-            source = file_source.file if hasattr(file_source, "file") else file_source
-
-            data = np.loadtxt(
-                source,
-                skiprows=0,
-                delimiter=None,
-                comments='#',
-                usecols=(0, 1, 2)
+        self._normalized_by_reference = already_normalized or reference_path is not None
+        if reference_path is not None:
+            frequency, amplitude, phase_deg = normalize_by_reference(
+                (frequency, amplitude, phase_deg),
+                read_ptr_dat(Path(reference_path)),
             )
 
-        except Exception as e:
-            raise ValueError(f"File error: {e}")
-
-        ptr_data = PtrData(
-            frequency=data[:, 0],
-            amplitude=data[:, 1],
-            phase_deg=data[:, 2],
-        )
-
-        self._processor.load_data(ptr_data)
-
+        self._processor.load_data(PtrData(
+            frequency=frequency,
+            experiment_amplitude=amplitude,
+            experiment_phase=phase_deg,
+        ))
         return self
 
-    def set_starting_point_count(self, count: int) -> 'PtrProcessorBuilder':
-        self._processor._starting_points_count = count
+    def configure_start_finder(self, finder: StartPointsFinder | None = None) -> 'PtrProcessorBuilder':
+        self._start_finder = finder or BayesianStartPointFinder()
         return self
 
-    def load_config(self, config: PtrConfiguration) -> 'PtrProcessorBuilder':
-        self._processor.set_config(config)
+    def set_number_of_starts(self, n: int) -> 'PtrProcessorBuilder':
+        self._processor.set_n_starts(n)
         return self
 
-    def apply_phase_correction(self, delta_deg: float) -> 'PtrProcessorBuilder':
-        self._processor._phase_correction = delta_deg
+    def load_ptr_starting_configuration(self, ptr_configuration: PtrConfiguration) -> 'PtrProcessorBuilder':
+        self._ptr_config = ptr_configuration
+        self._processor.set_ptr_configuration(ptr_configuration)
         return self
-

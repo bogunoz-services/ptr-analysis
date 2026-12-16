@@ -1,32 +1,47 @@
 import numpy as np
-from scipy.signal import medfilt
 
-def correct_ptr_data(freq_khz, amp, phase_deg, max_freq=2000):
-    """
-    KROK 1: Faza ze stopni na radiany (wewnętrznie do unwrapowania).
-    Zwracamy fazę w stopniach (już po rozwinięciu), bo później i tak
-    przy tworzeniu liczby zespolonej użyjemy np.deg2rad().
-    """
-    freq_hz = freq_khz * 1000.0
 
-    # unwrap po konwersji na radiany
-    phase_rad = np.deg2rad(phase_deg)
-    phase_unwrapped = np.unwrap(phase_rad)
-    phase_deg_corr = np.rad2deg(phase_unwrapped)
+# Czyszczenie danych: sortowanie, zawinięcie fazy, iteracyjne usuwanie punktów odstających.
+# Zwraca (frequency, amplitude, phase_deg, removed), gdzie removed to lista (f, z-score).
+def clean_measurement(frequency, amplitude, phase_deg, z_threshold=5.0, max_removed_fraction=0.2):
+    f = np.asarray(frequency, float)
+    a = np.asarray(amplitude, float)
+    p = np.asarray(phase_deg, float)
 
-    # filtracja odstających punktów
-    if len(amp) > 10:
-        window = min(7, len(amp) // 2 * 2 + 1)
-        amp_smooth = medfilt(amp, kernel_size=window)
-        rel_diff = np.abs(amp - amp_smooth) / np.maximum(amp_smooth, 1e-12)
-        mask = rel_diff < 0.08
-        freq_hz = freq_hz[mask]
-        amp = amp[mask]
-        phase_deg_corr = phase_deg_corr[mask]
+    # 1. Odrzucenie punktów niefizycznych i sortowanie po częstotliwości
+    valid = np.isfinite(f) & np.isfinite(a) & np.isfinite(p) & (f > 0) & (a > 0)
+    order = np.flatnonzero(valid)[np.argsort(f[valid])]
+    f, a, p = f[order], a[order], p[order]
 
-    mask = freq_hz <= max_freq * 1000
-    freq_hz = freq_hz[mask]
-    amp = amp[mask]
-    phase_deg_corr = phase_deg_corr[mask]
+    # 2. Faza do (-180, 180]
+    p = np.rad2deg(np.angle(np.exp(1j * np.deg2rad(p))))
 
-    return freq_hz, amp, phase_deg_corr
+    # 3. Iteracyjne usuwanie najgorszego punktu (log amplitudy i faza w funkcji log10 f)
+    x, log_amplitude = np.log10(f), np.log(a)
+    keep = np.ones(len(f), bool)
+    removed = []
+    # Limit usuwania: bez niego, na zaszumionych danych, filtr zjada kolejne punkty od brzegu
+    while len(removed) < max_removed_fraction * len(f):
+        z = np.maximum(_robust_z(x[keep], log_amplitude[keep], noise_floor=0.005),  # 0.5% amplitudy
+                       _robust_z(x[keep], p[keep], noise_floor=0.3))                # 0.3 stopnia
+        worst = int(np.argmax(z))
+        if z[worst] <= z_threshold:
+            break
+        index = np.flatnonzero(keep)[worst]
+        removed.append((float(f[index]), float(z[worst])))
+        keep[index] = False
+
+    return f[keep], a[keep], p[keep], removed
+
+
+# Odchylenie każdego punktu od wielomianu 2. stopnia dopasowanego do sąsiadów (bez niego),
+# w jednostkach odpornego sigma (MAD) z dolnym progiem szumu.
+def _robust_z(x, y, noise_floor, half=3):
+    n = len(y)
+    residual = np.zeros(n)
+    for i in range(n):
+        idx = [j for j in range(max(0, i - half), min(n, i + half + 1)) if j != i]
+        coefficients = np.polyfit(x[idx] - x[i], y[idx], 2)
+        residual[i] = y[i] - coefficients[-1]
+    sigma = max(1.4826 * np.median(np.abs(residual)), noise_floor)
+    return np.abs(residual) / sigma

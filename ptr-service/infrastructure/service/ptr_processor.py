@@ -1,54 +1,52 @@
-import numpy as np
-
+from domain.methods.corrections import clean_measurement
 from domain.models.service.ptr_data import PtrData
 from domain.models.service.ptr_parameters import PtrConfiguration
 from domain.models.service.ptr_result import PtrResult
-from domain.methods.corrections import correct_ptr_data
-from domain.methods.fitting import fit_ptr_3d
+from domain.ports.ptr_analysis import PtrAnalysis
 
 
 class PtrProcessor:
+
     def __init__(self):
-        # Data
-        self._data: PtrData = None
-        self._config: PtrConfiguration = None
-        self._phase_units: str = "rad"
+        self._data: PtrData | None = None
+        self._ptr_configuration: PtrConfiguration | None = None
+        self._n_starts: int = 3
+        self._ptr_analysis: PtrAnalysis | None = None
 
-        # Methods
-        self._phase_correction: float = 0.0
-        self._starting_points_count: int = 1
-
-
-    def process(self) -> PtrResult:
-        self.apply_phase_correction()
-        return self.build_and_fit()
+        # Punkty usunięte przy ostatnim process(): lista (częstotliwość, z-score)
+        self.removed_points: list[tuple[float, float]] = []
 
     def load_data(self, data: PtrData) -> 'PtrProcessor':
         self._data = data
         return self
 
-    def set_config(self, config: PtrConfiguration) -> 'PtrProcessor':
-        self._config = config
+    def set_ptr_configuration(self, config: PtrConfiguration) -> 'PtrProcessor':
+        self._ptr_configuration = config
         return self
 
-    def apply_phase_correction(self):
+    # Analiza dostaje finder w konstruktorze, więc to ona jest tu wstrzykiwana
+    # (wcześniej _ptr_analysis nigdy nie był ustawiany, a _start_finder nigdzie nie trafiał)
+    def set_ptr_analysis(self, ptr_analysis: PtrAnalysis) -> 'PtrProcessor':
+        self._ptr_analysis = ptr_analysis
         return self
 
-    def build_and_fit(self) -> PtrResult:
-        """Build corrected data and run multi-start fitting."""
+    def set_n_starts(self, n_starts: int) -> 'PtrProcessor':
+        self._n_starts = n_starts
+        return self
 
-        freq_hz, amp, phase_deg = correct_ptr_data(
+    def process(self) -> PtrResult:
+        if self._data is None or self._ptr_configuration is None or self._ptr_analysis is None:
+            raise ValueError("Przed process() ustaw dane, konfigurację i analizę")
+
+        frequency, experiment_amplitude, experiment_phase, self.removed_points = clean_measurement(
             self._data.frequency,
-            self._data.amplitude,
-            self._data.phase_deg
+            self._data.experiment_amplitude,
+            self._data.experiment_phase,
         )
 
-        p0_expected = np.array([np.log10(8.0), np.log10(3.5e-6), np.log10(6.1e-8), 0.0, 0.0])
-        return fit_ptr_3d(
-            freq_hz=freq_hz,
-            exp_amp=amp,
-            exp_phase_deg=phase_deg,
-            n_starts=self._starting_points_count,
-            config=self._config,
-            p0_expected=p0_expected
+        return self._ptr_analysis.ptr_analysis(
+            frequency=frequency,
+            experiment_amplitude=experiment_amplitude,
+            experiment_phase=experiment_phase,
+            n_starts=self._n_starts,
         )

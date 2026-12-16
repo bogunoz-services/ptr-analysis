@@ -68,7 +68,7 @@ async def ptr_fitting(
                 results=results.model_dump(),
                 amplitude=CurvePair(
                     experiment=format_for_echarts(freq, result.experiment_amplitude),
-                    fit=format_for_echarts(freq, result.amplitude),
+                    fit=format_for_echarts(freq, result.experiment_amplitude),
                 ),
                 phase=CurvePair(
                     experiment=format_for_echarts(freq, result.experiment_phase),
