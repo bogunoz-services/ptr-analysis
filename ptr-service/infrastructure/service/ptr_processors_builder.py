@@ -24,15 +24,21 @@ class PtrProcessorBuilder:
 
     # file_path: plik próbki. reference_path: plik próbki referencyjnej (jeśli podany,
     # dane są dzielone przez referencję, a model dostaje czynnik sqrt(f))
-    def load_data_from_file(self, file_path: str, reference_path: str | None = None, already_normalized: bool = False) -> 'PtrProcessorBuilder':
-        frequency, amplitude, phase_deg = read_ptr_dat(Path(file_path))
+    # max_frequency [Hz]: punkty powyżej są odrzucane (powyżej ~600 kHz sygnał próbki jest zaszumiony)
+    def load_data_from_file(self, file_path: str, reference_path: str | None = None, already_normalized: bool = False,
+                            frequency_unit: str = "kHz", max_frequency: float | None = None) -> 'PtrProcessorBuilder':
+        frequency, amplitude, phase_deg = read_ptr_dat(Path(file_path), frequency_unit)
 
         self._normalized_by_reference = already_normalized or reference_path is not None
         if reference_path is not None:
             frequency, amplitude, phase_deg = normalize_by_reference(
                 (frequency, amplitude, phase_deg),
-                read_ptr_dat(Path(reference_path)),
+                read_ptr_dat(Path(reference_path), frequency_unit),
             )
+
+        if max_frequency is not None:
+            keep = frequency <= max_frequency
+            frequency, amplitude, phase_deg = frequency[keep], amplitude[keep], phase_deg[keep]
 
         self._processor.load_data(PtrData(
             frequency=frequency,
@@ -43,6 +49,11 @@ class PtrProcessorBuilder:
 
     def configure_start_finder(self, finder: StartPointsFinder | None = None) -> 'PtrProcessorBuilder':
         self._start_finder = finder or BayesianStartPointFinder()
+        return self
+
+    # None wyłącza usuwanie punktów odstających
+    def set_outlier_threshold(self, threshold: float | None) -> 'PtrProcessorBuilder':
+        self._processor.set_outlier_threshold(threshold)
         return self
 
     def set_number_of_starts(self, n: int) -> 'PtrProcessorBuilder':

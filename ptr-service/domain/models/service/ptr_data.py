@@ -3,6 +3,6 @@ import numpy as np
 
 @dataclass
 class PtrData:
-    frequency: np.ndarray   # w kHz
+    frequency: np.ndarray   # w Hz
     experiment_amplitude: np.ndarray
     experiment_phase: np.ndarray

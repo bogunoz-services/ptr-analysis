@@ -1,3 +1,5 @@
+import numpy as np
+
 from domain.methods.corrections import clean_measurement
 from domain.models.service.ptr_data import PtrData
 from domain.models.service.ptr_parameters import PtrConfiguration
@@ -12,6 +14,10 @@ class PtrProcessor:
         self._ptr_configuration: PtrConfiguration | None = None
         self._n_starts: int = 3
         self._ptr_analysis: PtrAnalysis | None = None
+        # Próg z-score usuwania punktów odstających; None wyłącza usuwanie.
+        # Uwaga: filtr porównuje punkt z wielomianem z sąsiadów, więc na brzegu pasma (100-600 kHz),
+        # gdzie faza szybko się zagina, potrafi usunąć prawdziwy sygnał warstwy
+        self._outlier_threshold: float | None = 5.0
 
         # Punkty usunięte przy ostatnim process(): lista (częstotliwość, z-score)
         self.removed_points: list[tuple[float, float]] = []
@@ -30,6 +36,10 @@ class PtrProcessor:
         self._ptr_analysis = ptr_analysis
         return self
 
+    def set_outlier_threshold(self, threshold: float | None) -> 'PtrProcessor':
+        self._outlier_threshold = threshold
+        return self
+
     def set_n_starts(self, n_starts: int) -> 'PtrProcessor':
         self._n_starts = n_starts
         return self
@@ -42,6 +52,7 @@ class PtrProcessor:
             self._data.frequency,
             self._data.experiment_amplitude,
             self._data.experiment_phase,
+            z_threshold=self._outlier_threshold if self._outlier_threshold is not None else np.inf,
         )
 
         return self._ptr_analysis.ptr_analysis(

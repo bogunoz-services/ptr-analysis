@@ -11,8 +11,14 @@ COLUMNS_BY_WIDTH = {
 }
 
 
+# Mnożnik do Hz dla jednostki częstotliwości w pliku. Układ pomiarowy zapisuje kHz
+# (nagłówek "Freq(kHz)"), a pliki nor_*.dat mają tę samą siatkę bez nagłówka.
+FREQUENCY_UNITS = {"Hz": 1.0, "kHz": 1e3, "MHz": 1e6}
+
+
 # Wczytuje plik .dat. Zwraca (frequency [Hz], amplitude, phase [deg]).
-def read_ptr_dat(file_path: str | Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+# frequency_unit: jednostka w pliku. Model liczy omega = 2*pi*f, więc f MUSI trafić do niego w Hz
+def read_ptr_dat(file_path: str | Path, frequency_unit: str = "kHz") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # 1. Przecinek dziesiętny -> kropka
     text = Path(file_path).read_text(encoding="utf-8").replace(",", ".")
 
@@ -36,7 +42,8 @@ def read_ptr_dat(file_path: str | Path) -> tuple[np.ndarray, np.ndarray, np.ndar
     data = np.array([row for row in rows if len(row) == width])
 
     frequency_column, amplitude_column, phase_column = COLUMNS_BY_WIDTH[width]
-    return data[:, frequency_column], data[:, amplitude_column], data[:, phase_column]
+    frequency = data[:, frequency_column] * FREQUENCY_UNITS[frequency_unit]
+    return frequency, data[:, amplitude_column], data[:, phase_column]
 
 # Dzieli sygnał próbki przez sygnał próbki referencyjnej (półnieskończone ciało, faza -45 stopni).
 # Dzielenie jest zespolone, bo wtedy odpowiedź układu pomiarowego (łącznie z fazą, która

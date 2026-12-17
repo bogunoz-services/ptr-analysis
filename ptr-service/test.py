@@ -71,7 +71,7 @@ def sample_file(sample: str, temperature: int) -> Path:
 # ============================== KONFIGURACJA ==============================
 def build_configuration(sample: str) -> PtrConfiguration:
     return PtrConfiguration(
-        l1=50e-8,
+        l1=50e-9,  # transduktor 50 nm (wcześniej 50e-8 = 500 nm, co dawało k2 ok. 0.5)
         k1=21.9,  # może być inna dla Twojej próbki
         alfa1=9.4e-6,
         l2=THICKNESS[sample],  # warstwa ZnO
@@ -84,14 +84,23 @@ def build_configuration(sample: str) -> PtrConfiguration:
     )
 
 
+# Górna granica pasma [Hz]. Powyżej ~600 kHz faza próbek skacze o dziesiątki stopni (szum)
+MAX_FREQUENCY = 600e3
+# Usuwanie punktów odstających wyłączone: przy progu 5 filtr wycinał 6 najwyższych częstotliwości
+# (159-564 kHz), czyli pasmo niosące informację o warstwie ZnO (X31A: k2 3.9 zamiast ok. 1.6)
+OUTLIER_THRESHOLD = None
+
+
 # ============================== URUCHOMIENIE ==============================
 def run_sample(sample: str, temperature: int, file_path: Path | None = None,
                n_starts: int = 25, already_normalized: bool = True):
     file_path = file_path or sample_file(sample, temperature)
     processor = (PtrProcessorBuilder()
-                 .load_data_from_file(str(file_path), already_normalized=already_normalized)
+                 .load_data_from_file(str(file_path), already_normalized=already_normalized,
+                                      max_frequency=MAX_FREQUENCY)
                  .load_ptr_starting_configuration(build_configuration(sample))
                  .configure_start_finder()
+                 .set_outlier_threshold(OUTLIER_THRESHOLD)
                  .set_number_of_starts(n_starts)
                  .build())
     result = processor.process()
