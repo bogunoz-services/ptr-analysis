@@ -5,9 +5,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 
+from domain.methods.ptr_data_reader import read_ptr_dat
 from domain.models.service.ptr_parameters import PtrConfiguration
 from domain.models.service.ptr_result import PtrResult
 from infrastructure.service.ptr_processors_builder import PtrProcessorBuilder
+from scipy.signal import savgol_filter
 
 # ============================== DANE ==============================
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -78,7 +80,7 @@ def build_configuration(sample: str) -> PtrConfiguration:
         r21=1e-9,
         d_pump=2.6e-3,  # WIĄZKA MILIMETROWA: wartość orientacyjna, podaj rzeczywistą z układu pomiarowego
         Q=1.0,
-        anisotropy=20,  # przy wiązce mm anizotropii nie da się wyznaczyć, więc nie udajemy, że jest znana
+        anisotropy=2,  # przy wiązce mm anizotropii nie da się wyznaczyć, więc nie udajemy, że jest znana
     )
 
 
@@ -248,12 +250,42 @@ def available_measurements() -> list[tuple[str, int]]:
                 pass
     return found
 
+def plot_raw(sample_path: Path, reference_path: Path):
+    """Surowa próbka i referencja osobno: dla idealnego półnieskończonego ciała
+    amplituda*sqrt(f) = const, a faza = -45 deg."""
+    fig, ax = plt.subplots(2, 1, figsize=(9, 7), sharex=True)
+    for label, path in (("próbka", sample_path), ("referencja", reference_path)):
+        f, a, p = read_ptr_dat(path)
+        ax[0].loglog(f, a * np.sqrt(f), 'o-', ms=3, label=label)
+        ax[1].semilogx(f, p, 'o-', ms=3, label=label)
+    ax[0].set_ylabel("amplituda · √f"); ax[1].set_ylabel("faza [deg]")
+    ax[1].set_xlabel("f [Hz]")
+    for a_ in ax: a_.legend(); a_.grid(True, which="both", alpha=0.4)
+    plt.show()
+
+
+def causality_check(f, amp, phase_deg):
+    """Relacja Bodego: dla układu minimalnofazowego faza ≈ 90° · d ln A / d ln f
+    (+ stała, którą usuwamy medianą). Zwraca różnicę dane - przewidywanie [deg]."""
+    d = np.log(f[1] / f[0])                      # siatka jest log-równomierna
+    slope = savgol_filter(np.log(amp), 7, 2, deriv=1, delta=d)
+    predicted = 90.0 * slope
+    diff = phase_deg - predicted
+    return diff - np.median(diff)
+
 
 if __name__ == '__main__':
     entries: list[ReportEntry] = []
 
+
     for sample, temperature in available_measurements():
+
+
         result, removed = run_sample(sample, temperature)
+
+        plot_raw(sample_file(sample, temperature), Path("/Users/bnozdryn/Projects/bogunoz-services/ptr-analysis/ptr-service/data/PTR_ref sample.dat"))
+
+        print("causality check: ", causality_check(result.frequency, result.amplitude, result.phase))
         print_report(sample, temperature, result, removed)
         entries.append((sample, temperature, result, removed))
 

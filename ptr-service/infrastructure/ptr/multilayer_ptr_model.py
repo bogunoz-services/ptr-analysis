@@ -21,11 +21,6 @@ class MultilayerPtrModel:
         self._ptr_configuration = ptr_configuration
         self._beam_divisor = beam_divisor
 
-        # Dane podzielone przez próbkę referencyjną (półnieskończone ciało, |θ_ref| ~ 1/sqrt(f))
-        # odpowiadają θ * sqrt(f). Stała skala i faza są wchłaniane przez A i phi
-        frequency = np.asarray(frequency, dtype=float)
-        self._reference_scale = np.sqrt(frequency) if normalized_by_reference else np.ones_like(frequency)
-
         omega = 2 * np.pi * frequency
         # UWAGA 1: omega jako kolumna (F, 1), żeby wraz z lam (N,) dawała (F, N).
         # Bez [:, None] kod działa tylko przypadkiem, gdy F == N, a w pozostałych błąd broadcastingu
@@ -46,6 +41,11 @@ class MultilayerPtrModel:
         self._weights = (self._ptr_configuration.Q / (2.0 * np.pi)) * weights * lam * np.exp(
             -(lam * self._ptr_configuration.d_pump) ** 2 / beam_divisor
         )
+
+        # Dane podzielone przez próbkę referencyjną (półnieskończone ciało, |θ_ref| ~ 1/sqrt(f))
+        # odpowiadają θ * sqrt(f). Stała skala i faza są wchłaniane przez A i phi
+        frequency = np.asarray(frequency, dtype=float)
+        self._reference_scale = np.sqrt(frequency) if normalized_by_reference else np.ones_like(frequency)
 
     @staticmethod
     # Węzły i wagi kwadratury Gaussa-Legendre'a przekształcone na przedział [0, lam_max].
