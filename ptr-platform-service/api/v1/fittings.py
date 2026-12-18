@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends
 
-from api.deps import get_fitting_service, get_token_reader
+from api.auth import AuthenticatedUser, get_current_user
+from api.deps import get_fitting_service
 from api.exceptions.fitting_exceptions import SaveFittingError, GetFittingError, FittingNotFoundError, ListFittingsError
 from api.schemas.fitting.fitting_response import FittingResponse, FittingUser
 from api.schemas.fitting.list_fittings_request import ListFittingsRequest
@@ -8,7 +9,6 @@ from api.schemas.fitting.list_fittings_response import ListFittingsResponse, Fit
 from api.schemas.fitting.save_fitting_request import SaveFittingRequest, FittingResults, CurvePair
 from domain.models.fitting import Fitting
 from domain.services.fitting_service import FittingService
-from utils.token_reader import TokenReader
 
 router = APIRouter(prefix="/api/v1/fittings", tags=["fittings"])
 
@@ -38,12 +38,11 @@ def _to_results(fitting: Fitting) -> FittingResults:
 @router.post("/save-fitting")
 def save_fitting(
     payload: SaveFittingRequest,
-    authorization: str = Header(...),
+    user: AuthenticatedUser = Depends(get_current_user),
     fitting_service: FittingService = Depends(get_fitting_service),
-    token_reader: TokenReader = Depends(get_token_reader),
 ):
     try:
-        user = token_reader.read_user(authorization)
+        # Autor wyniku pochodzi z tokenu zweryfikowanego przez get_current_user
         fitting = Fitting(
             id=None,
             hash=payload.hash,

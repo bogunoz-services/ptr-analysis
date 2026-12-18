@@ -8,7 +8,7 @@ from api.schemas.ptr.ptr_fitting_request import PtrFittingRequest
 from api.schemas.ptr.ptr_fitting_response import PtrFittingResponse, PtrFittingResults
 from api.utils.formaters import format_for_echarts
 from domain.models.service.ptr_parameters import PtrConfiguration
-from infrastructure.clients.platform_client import save_fitting, PlatformUnavailable
+from infrastructure.clients.platform_client import save_fitting, PlatformUnavailable, PlatformUnauthorized
 from infrastructure.service.ptr_processors_builder import PtrProcessorBuilder
 from joblib._multiprocessing_helpers import mp
 
@@ -97,6 +97,8 @@ async def ptr_fitting(
             ),
             authorization,
         )
+    except PlatformUnauthorized as e:
+        raise HTTPException(status_code=e.status_code, detail="Not authorized to save fitting result")
     except PlatformUnavailable:
         raise HTTPException(status_code=502, detail="Failed to save fitting result")
 

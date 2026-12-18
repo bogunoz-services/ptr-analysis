@@ -4,3 +4,6 @@ SQLAlchemy~=2.0.0
 pydantic~=2.14.3
 python-dotenv~=1.2.4
 mysql-connector-python~=26.10.0
+
+google-auth~=2.63.7
+cryptography~=51.0.1
