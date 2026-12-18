@@ -16,3 +16,9 @@ app.add_middleware(
 )
 
 app.include_router(ptr_router)
+
+
+# Bez autoryzacji: aplikacja desktopowa sprawdza tym, czy serwis już wystartował
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
