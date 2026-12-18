@@ -16,11 +16,22 @@ COLUMNS_BY_WIDTH = {
 FREQUENCY_UNITS = {"Hz": 1.0, "kHz": 1e3, "MHz": 1e6}
 
 
-# Wczytuje plik .dat. Zwraca (frequency [Hz], amplitude, phase [deg]).
+# Wczytuje plik .dat z dysku. Zwraca (frequency [Hz], amplitude, phase [deg]).
 # frequency_unit: jednostka w pliku. Model liczy omega = 2*pi*f, więc f MUSI trafić do niego w Hz
 def read_ptr_dat(file_path: str | Path, frequency_unit: str = "kHz") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    # 1. Przecinek dziesiętny -> kropka
-    text = Path(file_path).read_text(encoding="utf-8").replace(",", ".")
+    return parse_ptr_dat(Path(file_path).read_bytes(), frequency_unit, source_name=str(file_path))
+
+
+# Parsuje zawartość pliku .dat (np. przesłanego w requeście API). Zwraca (frequency [Hz], amplitude, phase [deg]).
+# content: bajty albo tekst. source_name służy tylko do komunikatów o błędach
+def parse_ptr_dat(content: bytes | str, frequency_unit: str = "kHz",
+                  source_name: str = "plik") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    if frequency_unit not in FREQUENCY_UNITS:
+        raise ValueError(f"Nieznana jednostka częstotliwości {frequency_unit!r}, obsługiwane: {sorted(FREQUENCY_UNITS)}")
+
+    # 1. Dekodowanie (BOM z Windows też) i przecinek dziesiętny -> kropka
+    text = content.decode("utf-8-sig") if isinstance(content, bytes) else content
+    text = text.replace(",", ".")
 
     # 2. Zostawiamy tylko linie złożone z samych liczb (pomija nagłówek, komentarze i puste linie)
     rows = []
@@ -33,12 +44,12 @@ def read_ptr_dat(file_path: str | Path, frequency_unit: str = "kHz") -> tuple[np
             rows.append(row)
 
     if not rows:
-        raise ValueError(f"Brak danych liczbowych w pliku {file_path}")
+        raise ValueError(f"Brak danych liczbowych w pliku {source_name}")
 
     # 3. Format rozpoznajemy po liczbie kolumn. Inne długości wierszy odrzucamy
     width = len(rows[0])
     if width not in COLUMNS_BY_WIDTH:
-        raise ValueError(f"{file_path}: {width} kolumn, obsługiwane: {sorted(COLUMNS_BY_WIDTH)}")
+        raise ValueError(f"{source_name}: {width} kolumn, obsługiwane: {sorted(COLUMNS_BY_WIDTH)}")
     data = np.array([row for row in rows if len(row) == width])
 
     frequency_column, amplitude_column, phase_column = COLUMNS_BY_WIDTH[width]

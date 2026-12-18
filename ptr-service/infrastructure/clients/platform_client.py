@@ -10,7 +10,7 @@ class PlatformUnavailable(Exception):
 def save_fitting(payload: PlatformFittingPayload, authorization: str) -> None:
     try:
         resp = httpx.post(
-            f"{os.environ("PLATFORM_URL")}/api/v1/fittings",
+            f"{os.environ["PLATFORM_URL"]}/api/v1/fittings/save-fitting",
             json=payload.model_dump(),
             headers={"Authorization": authorization},   # token Firebase, weryfikuje platform-service
             timeout=10.0,

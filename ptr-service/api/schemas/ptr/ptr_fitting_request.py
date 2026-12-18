@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 from fastapi import UploadFile
 
@@ -18,3 +20,8 @@ class PtrFittingRequest(BaseModel):
     sample_name: str
     file: UploadFile
     n_start: int
+
+    already_normalized: bool = True
+    frequency_unit: Literal["Hz", "kHz", "MHz"] = "kHz"
+    max_frequency: float | None = 600e3  # [Hz], powyżej ~600 kHz sygnał jest zaszumiony
+    outlier_threshold: float | None = None  # None: bez usuwania punktów (filtr wycinał pasmo warstwy)

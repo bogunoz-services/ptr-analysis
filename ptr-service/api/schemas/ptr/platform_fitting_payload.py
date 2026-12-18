@@ -10,6 +10,7 @@ class CurvePair(BaseModel):
 
 class PlatformFittingPayload(BaseModel):
     hash: str
+    sample_name: str
     results: dict[str, float]
     amplitude: CurvePair
     phase: CurvePair
