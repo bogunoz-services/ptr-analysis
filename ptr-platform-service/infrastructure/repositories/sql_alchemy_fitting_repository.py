@@ -18,6 +18,27 @@ RANGE_COLUMNS = {
 }
 
 
+# id sortowania -> kolumna; lower, bo SQLite (tryb lokalny) stawia wielkie litery przed małymi, a MySQL nie
+SORT_COLUMNS = {
+    **RANGE_COLUMNS,
+    "time": FittingORM.created_at,
+    "sampleName": func.lower(FittingORM.sample_name),
+    "user": func.lower(FittingORM.user_name),
+    "anisotropyRatio": FittingORM.anisotropy,
+    "k3": FittingORM.k3,
+    "kParallel": FittingORM.k_parallel,
+}
+
+
+# id na końcu daje stałą kolejność przy równych wartościach, inaczej wiersze powtarzałyby się na stronach
+def _build_order(sorting: list[dict]) -> list:
+    order = [
+        SORT_COLUMNS[s["id"]].desc() if s["desc"] else SORT_COLUMNS[s["id"]].asc()
+        for s in sorting
+    ]
+    return [*order, FittingORM.created_at.desc(), FittingORM.id.desc()]
+
+
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -110,9 +131,10 @@ class SqlAlchemyFittingRepository(FittingRepository):
             return None
         return _to_domain(orm)
 
-    # Najnowsze na górze, jak lista pomiarów w data-platform-service
-    def get_all(self, filters: list[dict], page_index: int, page_size: int) -> tuple[list[Fitting], int]:
-        stmt = select(FittingORM)
+    # Bez sortowania najnowsze na górze, jak lista pomiarów w data-platform-service
+    def get_all(self, filters: list[dict], sorting: list[dict], page_index: int, page_size: int) -> tuple[list[Fitting], int]:
+        # Najpierw same id: sortowanie całych wierszy z krzywymi (JSON) może przekroczyć bufor sortowania MySQL
+        stmt = select(FittingORM.id)
         count_stmt = select(func.count()).select_from(FittingORM)
 
         conditions = _build_conditions(filters)
@@ -122,14 +144,18 @@ class SqlAlchemyFittingRepository(FittingRepository):
 
         total = self._session.scalar(count_stmt) or 0
 
-        rows = self._session.scalars(
+        ids = self._session.scalars(
             stmt
-            .order_by(FittingORM.created_at.desc(), FittingORM.id.desc())
+            .order_by(*_build_order(sorting))
             .offset(page_index * page_size)
             .limit(page_size)
         ).all()
 
-        return [_to_domain(row) for row in rows], total
+        rows = {
+            row.id: row
+            for row in self._session.scalars(select(FittingORM).where(FittingORM.id.in_(ids)))
+        }
+        return [_to_domain(rows[id_]) for id_ in ids], total
 
     # Autorzy wyników do listy wyboru w filtrze (jeden wpis na użytkownika, z najnowszą nazwą)
     def get_users(self) -> list[tuple[str, str, str | None]]:

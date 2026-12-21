@@ -80,6 +80,7 @@ def list_fittings(
     try:
         fittings, total = fitting_service.list_fittings(
             filters=payload.filters,
+            sorting=payload.sorting,
             page_index=payload.page_index,
             page_size=payload.page_size,
         )

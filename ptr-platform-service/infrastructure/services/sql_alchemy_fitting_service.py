@@ -17,10 +17,10 @@ class SqlAlchemyFittingService(FittingService):
     def get_fitting(self, fitting_hash: str) -> Fitting | None:
         return self._fittings.get_by_hash(fitting_hash)
 
-    def list_fittings(self, filters: list[dict], page_index: int, page_size: int) -> tuple[list[Fitting], int]:
+    def list_fittings(self, filters: list[dict], sorting: list[dict], page_index: int, page_size: int) -> tuple[list[Fitting], int]:
         page_index = max(0, page_index)
         page_size = min(max(1, page_size), 50)
-        return self._fittings.get_all(filters, page_index, page_size)
+        return self._fittings.get_all(filters, sorting, page_index, page_size)
 
     def list_users(self) -> list[tuple[str, str, str | None]]:
         return self._fittings.get_users()
